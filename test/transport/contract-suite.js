@@ -137,6 +137,7 @@ function runTransportContract(name, makeFixture) {
         "author",
         "externalId",
         "kind",
+        "media",
         "status",
         "text",
       ]);

@@ -45,6 +45,16 @@ test("every inbound message from the transport is persisted", () => {
   assert.equal(store.listMessages(store.resolveConversation("memory:bob").id).length, 1);
 });
 
+test("an attachment is persisted with its media metadata", () => {
+  createInboundCapture({ transport, store, logger });
+  const media = { type: "voice", name: null, mimetype: "audio/ogg; codecs=opus", size: 512 };
+  transport.receive({ address: "memory:alice", externalId: "V", media });
+
+  const [stored] = store.listMessages(store.resolveConversation("memory:alice").id);
+  assert.equal(stored.text, null);
+  assert.deepEqual(stored.media, media);
+});
+
 test("a redelivery is absorbed, not stored twice", () => {
   createInboundCapture({ transport, store, logger });
   transport.receive({ address: "memory:alice", text: "hola", externalId: "A" });

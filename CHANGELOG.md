@@ -5,6 +5,25 @@ Versiones según [SemVer](https://semver.org/lang/es/). Mientras la versión sea
 anteriores al chat bidireccional (`/send-*`, `/status`, `/queue/*`, `/groups`,
 `/health`) **no**: su contrato está congelado en `test/golden/`.
 
+## [0.9.0] — 2026-10-26
+
+### Corregido
+
+- **Los adjuntos entrantes quedaban sin datos.** Un audio, una foto o un
+  documento recibidos se guardaban con `text` y todos los campos de media en
+  `NULL`: no se sabía ni qué tipo de archivo era. Ahora `message.media` trae
+  `{type, name, mimetype, size}` en `GET /conversations/:id/messages`, en el
+  webhook y en el MCP. `type`: `image`, `video`, `gif`, `audio`, `voice` (nota
+  de voz), `document` o `sticker`. Sólo metadatos: los bytes no se descargan.
+- El texto y el adjunto se leen también cuando WhatsApp los envuelve: documento
+  con epígrafe, foto de "ver una vez" y mensajes de chats temporales.
+
+### Sin cambios
+
+- Lo recibido antes de esta versión queda como estaba (`media: null`).
+- El puerto `InboundMessage` suma el campo `media` (opcional); `MemoryTransport`
+  lo acepta en `receive()`.
+
 ## [0.8.0] — 2026-10-16
 
 ### Agregado

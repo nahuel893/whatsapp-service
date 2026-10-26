@@ -94,6 +94,21 @@ test("recordInbound stores the message in domain shape", () => {
   );
 });
 
+test("recordInbound stores the media metadata of an attachment", () => {
+  const media = { type: "voice", name: null, mimetype: "audio/ogg; codecs=opus", size: 512 };
+  const { message } = store.recordInbound(inbound({ text: null, media }));
+  assert.deepEqual(message.media, media);
+  assert.deepEqual(store.listMessages(message.conversationId)[0].media, media);
+});
+
+test("the decrypted retry of an attachment completes its media too", () => {
+  store.recordInbound(inbound({ externalId: "RM", status: "undecryptable", text: null }));
+  const media = { type: "image", name: null, mimetype: "image/jpeg", size: 2048 };
+  const fixed = store.recordInbound(inbound({ externalId: "RM", text: "foto", media }));
+  assert.equal(fixed.outcome, "completed");
+  assert.deepEqual(fixed.message.media, media);
+});
+
 test("seq is monotonic within a conversation and independent across them", () => {
   const seqs = [
     store.recordInbound(inbound()).message.seq,

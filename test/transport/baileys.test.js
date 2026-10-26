@@ -246,6 +246,49 @@ describe("BaileysTransport — provider specifics", () => {
       assert.deepEqual(received.map((m) => m.text), ["link", "foto", "doc", null]);
     });
 
+    test("media is reported by type, with name, mimetype and size", () => {
+      const { fake, received } = setup();
+      const jid = `${PHONE}@s.whatsapp.net`;
+      fake.upsert([
+        { key: { id: "A", remoteJid: jid }, message: { conversation: "solo texto" } },
+        { key: { id: "B", remoteJid: jid }, message: { imageMessage: { mimetype: "image/jpeg", fileLength: 2048 } } },
+        { key: { id: "C", remoteJid: jid }, message: { videoMessage: { mimetype: "video/mp4", fileLength: { toNumber: () => 9000 } } } },
+        { key: { id: "D", remoteJid: jid }, message: { videoMessage: { mimetype: "video/mp4", gifPlayback: true } } },
+        { key: { id: "E", remoteJid: jid }, message: { audioMessage: { mimetype: "audio/ogg; codecs=opus", ptt: true, fileLength: 512 } } },
+        { key: { id: "F", remoteJid: jid }, message: { audioMessage: { mimetype: "audio/mpeg" } } },
+        { key: { id: "G", remoteJid: jid }, message: { documentMessage: { mimetype: "application/pdf", fileName: "presupuesto.pdf", fileLength: 100 } } },
+        { key: { id: "H", remoteJid: jid }, message: { stickerMessage: { mimetype: "image/webp" } } },
+      ]);
+      assert.deepEqual(
+        received.map((m) => m.media),
+        [
+          null,
+          { type: "image", name: null, mimetype: "image/jpeg", size: 2048 },
+          { type: "video", name: null, mimetype: "video/mp4", size: 9000 },
+          { type: "gif", name: null, mimetype: "video/mp4", size: null },
+          { type: "voice", name: null, mimetype: "audio/ogg; codecs=opus", size: 512 },
+          { type: "audio", name: null, mimetype: "audio/mpeg", size: null },
+          { type: "document", name: "presupuesto.pdf", mimetype: "application/pdf", size: 100 },
+          { type: "sticker", name: null, mimetype: "image/webp", size: null },
+        ]
+      );
+    });
+
+    test("wrapped content (caption document, view once, disappearing chat) is unwrapped", () => {
+      const { fake, received } = setup();
+      const jid = `${PHONE}@s.whatsapp.net`;
+      fake.upsert([
+        {
+          key: { id: "A", remoteJid: jid },
+          message: { documentWithCaptionMessage: { message: { documentMessage: { caption: "ver", fileName: "a.xlsx", mimetype: "application/vnd.ms-excel" } } } },
+        },
+        { key: { id: "B", remoteJid: jid }, message: { viewOnceMessageV2: { message: { imageMessage: { caption: "una vez", mimetype: "image/jpeg" } } } } },
+        { key: { id: "C", remoteJid: jid }, message: { ephemeralMessage: { message: { extendedTextMessage: { text: "temporal" } } } } },
+      ]);
+      assert.deepEqual(received.map((m) => m.text), ["ver", "una vez", "temporal"]);
+      assert.deepEqual(received.map((m) => m.media?.type ?? null), ["document", "image", null]);
+    });
+
     test("a message Baileys could not decrypt is reported as undecryptable", () => {
       const { fake, received } = setup();
       fake.upsert([
@@ -262,6 +305,7 @@ describe("BaileysTransport — provider specifics", () => {
         address: `whatsapp:+${PHONE}`,
         author: `whatsapp:+${PHONE}`,
         text: null,
+        media: null,
         status: "undecryptable",
         kind: "direct",
         at: "2026-01-01T00:00:00.000Z",

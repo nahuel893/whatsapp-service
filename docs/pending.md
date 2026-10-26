@@ -4,7 +4,7 @@ Todo lo abierto del servicio, por área. Cada ítem dice qué falta y por qué,
 para poder retomarlo sin la sesión que lo originó. Marcar con `[x]` al cerrar y
 anotar la versión o el commit.
 
-Última actualización: 2026-10-16.
+Última actualización: 2026-10-26.
 
 ## Incidente del 2026-10-16 (OOM + disco lleno)
 
@@ -79,7 +79,11 @@ quedaron desvinculados.
 - [x] Validación en vivo de `gifPlayback`: 4 mp4 de pixel-art (10–23 KB,
   384×336, H.264 `yuv420p`, sin audio) llegaron animados en el chat,
   2026-10-16.
-- [ ] Media entrante: hoy de un adjunto llega sólo el caption.
+- [x] Media entrante, metadatos: tipo (`voice`, `audio`, `image`…), nombre,
+  mimetype y tamaño. v0.9.0. Antes quedaban todos en `NULL`.
+- [ ] Media entrante, contenido: descargar los bytes (p. ej. para transcribir
+  una nota de voz). Hay que decidir dónde se guardan, cuánto tiempo y cómo se
+  sirven; ocupa disco, que ya está justo.
 - [ ] Convertir el markdown de los agentes al formato de WhatsApp (`**` → `*`,
   títulos, listas).
 - [ ] F6: que los endpoints viejos (`/send-*`) pasen por el modelo de

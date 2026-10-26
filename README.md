@@ -254,6 +254,10 @@ curl -X POST localhost:3001/conversations/$CONV/messages -H "x-api-key: $KEY" \
   -F "file=@anim.mp4;type=video/mp4" -F "gifPlayback=true"
 ```
 
+**Lo que llega:** un adjunto entrante trae `media: {type, name, mimetype,
+size}`, con `type` `image`, `video`, `gif`, `audio`, `voice` (nota de voz),
+`document` o `sticker`. Sólo metadatos: el archivo no se descarga.
+
 ### Servidor MCP
 
 `packages/mcp` expone la API como herramientas para un agente por stdio, sin
@@ -373,7 +377,7 @@ la que trajo el soporte real de LID addressing, sin el cual los mensajes le
 quedaban al receptor como *"Esperando este mensaje"* de forma permanente. Vale
 el RC, pero conviene saberlo.
 
-Versión actual: **0.8.0**. Mientras la versión sea `0.x`, la API de
+Versión actual: **0.9.0**. Mientras la versión sea `0.x`, la API de
 conversaciones puede cambiar entre versiones menores; los endpoints de envío
 (`/send-*`, `/status`, `/queue/*`, `/groups`, `/health`) no, y su contrato está
 congelado en `test/golden/`.

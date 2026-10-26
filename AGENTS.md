@@ -493,8 +493,12 @@ marcador. Webhook para la latencia, cursor para la garantía.
   mensajes `fromMe` de WhatsApp se descartan. Eso incluye lo que una persona
   escriba **a mano desde el celular** del número: no aparece ni en el webhook
   ni en la transcripción.
-- **Sin media:** no hay campo `type`; de un adjunto llega sólo el caption como
-  `text` (o `null`).
+- **Adjuntos entrantes, sólo metadatos:** `message.media` trae
+  `{type, name, mimetype, size}` (`null` si no hay adjunto); el caption llega
+  como `text` (o `null`). `type` es `image`, `video`, `gif`, `audio`, `voice`
+  (nota de voz), `document` o `sticker`. **Los bytes no se descargan**: se sabe
+  qué llegó, no qué dice. Lo mismo ve `GET .../messages`. Desde v0.9.0; lo
+  recibido antes quedó con `media: null`.
 
 ⚠️ El servicio hace POST a la URL que registre cualquier key, incluidas
 direcciones internas (el caso principal es un agente en `localhost`). Las keys

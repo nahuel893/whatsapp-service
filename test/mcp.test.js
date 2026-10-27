@@ -6,6 +6,8 @@
 
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 
@@ -64,6 +66,7 @@ describe("protocol", () => {
     const { rpc } = await setup(t);
     const { tools } = (await rpc("tools/list")).result;
     assert.deepEqual(tools.map((tool) => tool.name).sort(), [
+      "download_media",
       "get_transcript",
       "list_inbox",
       "mark_read",
@@ -292,5 +295,58 @@ describe("send_file", () => {
     await call("send_file", { conversation_id: conv.id, path: "catalogo.pdf" });
     const transcript = JSON.parse(text(await call("get_transcript", { conversation_id: conv.id, last: 1 })));
     assert.deepEqual(transcript.messages[0].file, { type: "document", name: "catalogo.pdf" });
+  });
+});
+
+describe("download_media", () => {
+  async function setupVoice(t, { downloaded = true } = {}) {
+    const ctx = await setup(t);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wa-mcp-dl-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const { message } = ctx.app.conversations.recordInbound({
+      externalId: "voice-1",
+      address: ctx.conv.address,
+      author: ctx.conv.address,
+      text: null,
+      media: { type: "voice", name: null, mimetype: "audio/ogg; codecs=opus", size: 4 },
+      status: "received",
+      at: new Date().toISOString(),
+    });
+    if (downloaded) ctx.app.conversations.attachMedia(message.id, ctx.app.media.save(Buffer.from("opus")));
+    const server = createMcpServer({ baseUrl: ctx.app.base, apiKey: ctx.key, downloadDir: dir });
+    const call = async (name, args) =>
+      (await server.handle({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })).result;
+    return { ...ctx, call, dir, message };
+  }
+
+  test("saves a received attachment to the download directory and says where", async (t) => {
+    const { call, conv, dir, message } = await setupVoice(t);
+    const res = await call("download_media", { conversation_id: conv.id, seq: message.seq });
+    assert.equal(res.isError, undefined, text(res));
+    const out = JSON.parse(text(res));
+    assert.equal(path.dirname(out.path), fs.realpathSync(dir));
+    assert.equal(path.extname(out.path), ".ogg");
+    assert.equal(fs.readFileSync(out.path, "utf8"), "opus");
+    assert.deepEqual({ ...out, path: undefined }, { path: undefined, type: "voice", mimetype: "audio/ogg; codecs=opus", size: 4 });
+  });
+
+  test("an attachment that was not downloaded is an actionable error", async (t) => {
+    const { call, conv, message } = await setupVoice(t, { downloaded: false });
+    const res = await call("download_media", { conversation_id: conv.id, seq: message.seq });
+    assert.equal(res.isError, true);
+    assert.match(text(res), /INBOUND_MEDIA_TYPES/);
+  });
+
+  test("a seq without an attachment is an error", async (t) => {
+    const { call, conv } = await setupVoice(t);
+    const res = await call("download_media", { conversation_id: conv.id, seq: 1 });
+    assert.equal(res.isError, true);
+    assert.match(text(res), /adjunto/);
+  });
+
+  test("the transcript tells whether a received file can be downloaded", async (t) => {
+    const { call, conv } = await setupVoice(t);
+    const transcript = JSON.parse(text(await call("get_transcript", { conversation_id: conv.id, last: 1 })));
+    assert.deepEqual(transcript.messages[0].file, { type: "voice", name: null, downloadable: true });
   });
 });

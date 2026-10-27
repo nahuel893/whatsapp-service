@@ -21,6 +21,7 @@ const { createMessageQueue } = require("./lib/message-queue");
 const { createBaileysTransport } = require("./lib/transport/baileys");
 const { createConversationStore } = require("./lib/conversation-store");
 const { createInboundCapture } = require("./lib/inbound-capture");
+const { createMediaStore } = require("./lib/media-store");
 const { createPrincipalStore } = require("./lib/principal-store");
 const { createSubscriptionStore } = require("./lib/subscription-store");
 const { createWebhookDispatcher, canSeeWith } = require("./lib/webhooks");
@@ -51,6 +52,8 @@ const messageQueue = createMessageQueue({
 const chatStore = createConversationStore({ dbPath: config.CHAT_DB_PATH });
 const principalStore = createPrincipalStore({ dbPath: config.CHAT_DB_PATH });
 const subscriptionStore = createSubscriptionStore({ dbPath: config.CHAT_DB_PATH });
+// Bytes of downloaded inbound attachments; chat.db keeps only their ids.
+const mediaStore = createMediaStore({ dir: config.MEDIA_DIR });
 const webhooks = createWebhookDispatcher({
   subscriptions: subscriptionStore,
   canSee: canSeeWith(principalStore),
@@ -71,6 +74,7 @@ app.use(createRouter(baileysMgr, messageQueue, {
   maxMediaBytes: config.CHAT_MAX_MEDIA_MB * 1024 * 1024,
   agentCanOpenConversations: config.AGENT_OPEN_CONVERSATIONS,
   agentOpenPerHour: config.AGENT_OPEN_PER_HOUR,
+  media: mediaStore,
 }));
 
 // ── Inbound capture (opt-in) ─────────────────────────────────────────────
@@ -81,6 +85,9 @@ if (config.INBOUND_CAPTURE) {
     store: chatStore,
     logger,
     includeGroups: config.INBOUND_GROUPS,
+    media: mediaStore,
+    mediaTypes: config.INBOUND_MEDIA_TYPES,
+    maxMediaBytes: config.INBOUND_MEDIA_MAX_MB * 1024 * 1024,
     // Not awaited: webhook retries must never hold up the capture.
     onStored: (event) => {
       webhooks.dispatch(event);
@@ -94,7 +101,13 @@ const server = app.listen(config.PORT, config.HOST, () => {
   logger.info({ sessionDir: config.SESSION_DIR }, "Directorio de sesión");
   logger.info({ queueDb: config.QUEUE_DB_PATH }, "Base de datos de la cola");
   logger.info(
-    { enabled: config.INBOUND_CAPTURE, groups: config.INBOUND_GROUPS, chatDb: config.CHAT_DB_PATH },
+    {
+      enabled: config.INBOUND_CAPTURE,
+      groups: config.INBOUND_GROUPS,
+      chatDb: config.CHAT_DB_PATH,
+      downloads: [...config.INBOUND_MEDIA_TYPES],
+      mediaDir: config.MEDIA_DIR,
+    },
     "Captura de mensajes entrantes"
   );
 
@@ -114,6 +127,9 @@ const server = app.listen(config.PORT, config.HOST, () => {
       if (messages > 0) {
         logger.info({ messages, days: config.CHAT_RETENTION_DAYS }, "Mensajes antiguos purgados");
       }
+      // A purged message takes its downloaded attachment with it.
+      const files = mediaStore.sweep(chatStore.mediaIds());
+      if (files > 0) logger.info({ files }, "Adjuntos huérfanos borrados");
     } catch (err) {
       logger.error({ err }, "Error purgando mensajes antiguos");
     }

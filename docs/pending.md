@@ -81,9 +81,12 @@ quedaron desvinculados.
   2026-10-16.
 - [x] Media entrante, metadatos: tipo (`voice`, `audio`, `image`…), nombre,
   mimetype y tamaño. v0.9.0. Antes quedaban todos en `NULL`.
-- [ ] Media entrante, contenido: descargar los bytes (p. ej. para transcribir
-  una nota de voz). Hay que decidir dónde se guardan, cuánto tiempo y cómo se
-  sirven; ocupa disco, que ya está justo.
+- [x] Media entrante, contenido: se descargan los tipos de
+  `INBOUND_MEDIA_TYPES` a `MEDIA_DIR`, se sirven por
+  `GET …/messages/:id/media` y el MCP `download_media`; se borran con la
+  retención del chat. v0.10.0.
+- [ ] Transcribir notas de voz. El servicio no lo hace; hoy no hay
+  `whisper` instalado en esta máquina (sí `ffmpeg`).
 - [ ] Convertir el markdown de los agentes al formato de WhatsApp (`**` → `*`,
   títulos, listas).
 - [ ] F6: que los endpoints viejos (`/send-*`) pasen por el modelo de

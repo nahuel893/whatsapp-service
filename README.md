@@ -107,6 +107,9 @@ solo.
 | `INBOUND_GROUPS` | `false` | `true` también captura mensajes de **grupos**. Apagado, un mensaje de grupo se descarta antes de guardarse |
 | `CHAT_DB_PATH` | `$DATA_DIR/chat.db` | Archivo SQLite de conversaciones, mensajes, keys y suscripciones |
 | `CHAT_RETENTION_DAYS` | `90` | Días de historial de conversación |
+| `INBOUND_MEDIA_TYPES` | *(vacío)* | Tipos de adjunto entrante que se descargan (`voice,audio`…). Vacío = sólo metadatos |
+| `INBOUND_MEDIA_MAX_MB` | `16` | Tamaño máximo de un adjunto entrante descargado |
+| `MEDIA_DIR` | `$DATA_DIR/media` | Dónde quedan los adjuntos descargados |
 | `CONVERSATION_MIN_DELAY_MS` / `MAX` | `1500` / `4000` | Pausa humana antes de cada respuesta |
 | `CONVERSATION_MAX_PER_MINUTE` | `20` | Respuestas por conversación por minuto; más allá, 429 |
 | `CHAT_MAX_MEDIA_MB` | `16` | Tamaño máximo de un archivo en una respuesta; más grande, 413 |
@@ -258,13 +261,16 @@ curl -X POST localhost:3001/conversations/$CONV/messages -H "x-api-key: $KEY" \
 
 **Lo que llega:** un adjunto entrante trae `media: {type, name, mimetype,
 size}`, con `type` `image`, `video`, `gif`, `audio`, `voice` (nota de voz),
-`document` o `sticker`. Sólo metadatos: el archivo no se descarga.
+`document` o `sticker`. El archivo se descarga sólo para los tipos de
+`INBOUND_MEDIA_TYPES` (`available: true`) y se pide con
+`GET /conversations/:id/messages/:messageId/media`.
 
 ### Servidor MCP
 
 `packages/mcp` expone la API como herramientas para un agente por stdio, sin
 dependencias: `list_inbox`, `read_new_messages`, `reply`, `send_file`,
-`mark_read` y `get_transcript`. `send_file` sólo lee dentro de
+`mark_read`, `get_transcript` y `download_media` (baja un adjunto recibido a
+un archivo local). `send_file` sólo lee dentro de
 `WA_MCP_FILES_DIR`; sin esa variable queda deshabilitada.
 
 ```json

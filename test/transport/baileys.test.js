@@ -293,6 +293,23 @@ describe("BaileysTransport — provider specifics", () => {
       );
     });
 
+    test("an attachment carries download(), which fetches it through Baileys", async () => {
+      const fake = createFakeManager();
+      const asked = [];
+      const transport = createBaileysTransport(fake.manager, {
+        downloadMedia: async (waMessage) => (asked.push(waMessage), Buffer.from("opus")),
+      });
+      const received = [];
+      transport.onMessage((msg) => received.push(msg));
+      const voice = { key: { id: "V", remoteJid: `${PHONE}@s.whatsapp.net` }, message: { audioMessage: { ptt: true } } };
+      fake.upsert([voice, { key: { id: "T", remoteJid: `${PHONE}@s.whatsapp.net` }, message: { conversation: "x" } }]);
+
+      assert.equal(typeof received[0].download, "function");
+      assert.equal((await received[0].download()).toString(), "opus");
+      assert.equal(asked[0], voice, "Baileys gets the message exactly as delivered");
+      assert.equal("download" in received[1], false, "no download without an attachment");
+    });
+
     test("wrapped content (caption document, view once, disappearing chat) is unwrapped", () => {
       const { fake, received } = setup();
       const jid = `${PHONE}@s.whatsapp.net`;

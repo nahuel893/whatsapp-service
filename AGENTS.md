@@ -163,6 +163,9 @@ Node lo carga solo (`process.loadEnvFile()`, sin dependencia).
 | `INBOUND_GROUPS` | `false` | `true` también captura mensajes de **grupos**. Apagado, un mensaje de grupo se descarta antes de guardarse: ningún consumidor lo ve ni lo puede contestar |
 | `CHAT_DB_PATH` | `$DATA_DIR/chat.db` | Archivo SQLite de conversaciones, mensajes, principals y grants |
 | `CHAT_RETENTION_DAYS` | `90` | Días de historial de conversación. Lo purgado se reporta como `gap` |
+| `INBOUND_MEDIA_TYPES` | *(vacío)* | Tipos de adjunto entrante cuyo **archivo** se descarga, separados por coma (`voice,audio`, `image`, `document`…). Vacío = sólo metadatos |
+| `INBOUND_MEDIA_MAX_MB` | `16` | Un adjunto entrante más grande no se guarda |
+| `MEDIA_DIR` | `$DATA_DIR/media` | Archivos descargados. Se borran cuando la retención purga su mensaje |
 | `CONVERSATION_MIN_DELAY_MS` / `MAX` | `1500` / `4000` | Piso humano entre una respuesta y el envío anterior |
 | `CONVERSATION_MAX_PER_MINUTE` | `20` | Respuestas por conversación por minuto; más allá, 429 |
 | `CHAT_MAX_MEDIA_MB` | `16` | Tamaño máximo de un archivo en una respuesta; más grande, 413 |
@@ -212,7 +215,7 @@ el pipeline de reportes incluido. Actualizá los consumidores en la misma pasada
 | `fast.conf` | `MESSAGE_QUEUE_MIN_DELAY_MS`, `MAX`, `WHATSAPP_WARMUP_MS` | Default actual: `0/0/0` (modo test rápido). Para producción → `90000/180000/120000` |
 | `diagnostics.conf` | `BAILEYS_LOG_LEVEL` | `silent`/`warn`/`debug`. Actual: `debug`. Para producción estable: `warn` |
 | `qr.conf` | `PRINT_QR=true` | Activo actualmente. Quitar cuando esté pareado y estable |
-| `capture.conf` | `INBOUND_CAPTURE=true`, `INBOUND_GROUPS=false` | Desde v0.8.0 en producción (2026-10-20): guarda los chats entrantes del número (no los grupos) para que Claude Code los lea por el MCP `whatsapp` |
+| `capture.conf` | `INBOUND_CAPTURE=true`, `INBOUND_GROUPS=false`, `INBOUND_MEDIA_TYPES=voice,audio` | Desde v0.8.0 en producción (2026-10-20): guarda los chats entrantes del número (no los grupos) para que Claude Code los lea por el MCP `whatsapp`. Desde v0.10.0 también baja las notas de voz y los audios |
 | `bind.conf` | `HOST=127.0.0.1` | **No sacar**: sin esto el servicio escucha en todas las interfaces y, sin `API_KEY`, cualquiera en la red manda WhatsApp desde este número |
 | `prod.conf` | `WorkingDirectory`, `ExecStart`, `DATA_DIR` | Producción corre desde un worktree fijado (`~/projects/work/whatsapp-service-worktrees/prod`), no desde la carpeta de desarrollo. `DATA_DIR` apunta al `data/` original para conservar `queue.db` |
 
@@ -291,6 +294,7 @@ responde **404**, igual que una inexistente. La key `all` ve todas.
 | GET | `/conversations/:id` | `{ok, conversation}` |
 | GET | `/conversations/:id/messages?since=&limit=` | `{ok, messages[{id, seq, direction, author, text, status, at}], next, gap}` |
 | POST | `/conversations/:id/read` | JSON `{seq}` → `{ok, readSeq}` |
+| GET | `/conversations/:id/messages/:messageId/media` | El archivo de un adjunto entrante descargado, con su `Content-Type` · 404 `media_not_available` si no se bajó |
 
 **El cursor lo guarda el servidor.** Sin `since`, la lectura arranca en el
 marcador del principal: el agente lee, procesa, y marca con `POST .../read`
@@ -426,7 +430,9 @@ POST /conversations/:id/read {seq: next}     → marcar hasta dónde procesé
 Servidor MCP por stdio, sin dependencias, que expone la API como
 herramientas: `list_inbox`, `read_new_messages` (con `mark_read`), `reply`,
 `send_file` (con `gif_playback` para un mp4 animado; `.ogg` sale como nota de voz), `mark_read` y
-`get_transcript`. `send_file` sólo puede leer
+`get_transcript` y `download_media` (guarda un adjunto recibido en
+`WA_MCP_DOWNLOAD_DIR`, por defecto `<tmp>/whatsapp-mcp-media`, y devuelve la
+ruta). `send_file` sólo puede leer
 archivos dentro de `WA_MCP_FILES_DIR` (resuelve symlinks y rechaza lo que caiga
 afuera); sin esa variable, la herramienta está deshabilitada. Salidas compactas y errores accionables
 ("esperá 30 s"). Es un consumidor más de la API pública.
@@ -501,12 +507,18 @@ marcador. Webhook para la latencia, cursor para la garantía.
   mensajes `fromMe` de WhatsApp se descartan. Eso incluye lo que una persona
   escriba **a mano desde el celular** del número: no aparece ni en el webhook
   ni en la transcripción.
-- **Adjuntos entrantes, sólo metadatos:** `message.media` trae
-  `{type, name, mimetype, size}` (`null` si no hay adjunto); el caption llega
-  como `text` (o `null`). `type` es `image`, `video`, `gif`, `audio`, `voice`
-  (nota de voz), `document` o `sticker`. **Los bytes no se descargan**: se sabe
-  qué llegó, no qué dice. Lo mismo ve `GET .../messages`. Desde v0.9.0; lo
-  recibido antes quedó con `media: null`.
+- **Adjuntos entrantes:** `message.media` trae
+  `{type, name, mimetype, size, available}` (`null` si no hay adjunto); el
+  caption llega como `text` (o `null`). `type` es `image`, `video`, `gif`,
+  `audio`, `voice` (nota de voz), `document` o `sticker`. Lo mismo ve
+  `GET .../messages`. Metadatos desde v0.9.0; lo recibido antes quedó con
+  `media: null`.
+- **El archivo, sólo de los tipos configurados** (`INBOUND_MEDIA_TYPES`,
+  desde v0.10.0). El servicio lo baja apenas llega el mensaje y **recién
+  después** manda el webhook: si `available` es `true`, el archivo ya se puede
+  pedir con `GET .../messages/:messageId/media`. `false` = tipo no
+  configurado, más grande que `INBOUND_MEDIA_MAX_MB`, descarga fallida o ya
+  purgado. El servicio no transcribe: eso es del consumidor.
 
 ⚠️ El servicio hace POST a la URL que registre cualquier key, incluidas
 direcciones internas (el caso principal es un agente en `localhost`). Las keys

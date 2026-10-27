@@ -215,3 +215,60 @@ describe("scope agent", () => {
     assert.equal(reply.status, 202);
   });
 });
+
+describe("GET /conversations/:id/messages/:messageId/media", () => {
+  async function withVoice(t) {
+    const ctx = await setup(t, { count: 0 });
+    const media = { type: "voice", name: null, mimetype: "audio/ogg; codecs=opus", size: 4 };
+    const { message } = receive(ctx.app, ctx.conv.address, null, { media });
+    return { ...ctx, message };
+  }
+  const get = (app, conv, id, key) =>
+    fetch(`${app.base}/conversations/${conv.id}/messages/${id}/media`, { headers: { "x-api-key": key } });
+
+  test("serves a downloaded attachment with its mimetype", async (t) => {
+    const { app, key, conv, message } = await withVoice(t);
+    app.conversations.attachMedia(message.id, app.media.save(Buffer.from("opus")));
+
+    const res = await get(app, conv, message.id, key);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("content-type"), "audio/ogg; codecs=opus");
+    assert.equal(Buffer.from(await res.arrayBuffer()).toString(), "opus");
+  });
+
+  test("the transcript says whether the file can be fetched", async (t) => {
+    const { app, key, conv, message } = await withVoice(t);
+    const before = await app.call("GET", `/conversations/${conv.id}/messages?since=0`, { key });
+    assert.equal(before.body.messages[0].media.available, false);
+
+    app.conversations.attachMedia(message.id, app.media.save(Buffer.from("opus")));
+    const after = await app.call("GET", `/conversations/${conv.id}/messages?since=0`, { key });
+    assert.deepEqual(after.body.messages[0].media, {
+      type: "voice",
+      name: null,
+      mimetype: "audio/ogg; codecs=opus",
+      size: 4,
+      available: true,
+    });
+  });
+
+  test("an attachment that was not downloaded is 404 media_not_available", async (t) => {
+    const { app, key, conv, message } = await withVoice(t);
+    const res = await get(app, conv, message.id, key);
+    assert.equal(res.status, 404);
+    assert.equal((await res.json()).error, "media_not_available");
+  });
+
+  test("a message of another conversation, or one not granted, is a plain 404", async (t) => {
+    const { app, key, conv, other, message } = await withVoice(t);
+    app.conversations.attachMedia(message.id, app.media.save(Buffer.from("opus")));
+    const foreign = receive(app, other.address, null, {
+      media: { type: "voice", name: null, mimetype: "audio/ogg", size: 1 },
+    }).message;
+    app.conversations.attachMedia(foreign.id, app.media.save(Buffer.from("x")));
+
+    assert.equal((await get(app, conv, foreign.id, key)).status, 404, "message from another conversation");
+    assert.equal((await get(app, other, foreign.id, key)).status, 404, "conversation not granted");
+    assert.equal((await get(app, conv, "msg_0000000000000000", key)).status, 404);
+  });
+});

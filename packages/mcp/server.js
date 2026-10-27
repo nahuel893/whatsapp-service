@@ -17,6 +17,7 @@
 "use strict";
 
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 
 const SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -87,6 +88,22 @@ const TOOLS = [
     },
   },
   {
+    name: "download_media",
+    description:
+      "Save a received attachment (voice note, audio, image, document…) to a " +
+      "local file and return its path, to open, play or transcribe it. Only " +
+      "files the service downloaded are available: messages show " +
+      "file.downloadable.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        conversation_id: { type: "string" },
+        seq: { type: "integer", minimum: 1, description: "The message seq." },
+      },
+      required: ["conversation_id", "seq"],
+    },
+  },
+  {
     name: "mark_read",
     description: "Mark the conversation as read up to a message seq.",
     inputSchema: {
@@ -144,10 +161,20 @@ const MIME_BY_EXTENSION = {
   ".zip": "application/zip",
 };
 
+/** ".ogg" for "audio/ogg; codecs=opus"; "" for a type with no known extension. */
+function extensionOf(mimetype) {
+  const base = String(mimetype || "").split(";")[0].trim();
+  const match = Object.entries(MIME_BY_EXTENSION).find(([, type]) => type === base);
+  return match ? match[0] : "";
+}
+
 /** Message in the compact shape agents get. Status only when it is news. */
 function compact(m) {
   const out = { seq: m.seq, from: m.direction === "in" ? "customer" : "you", text: m.text, at: m.at };
-  if (m.media) out.file = { type: m.media.type, name: m.media.name };
+  if (m.media) {
+    out.file = { type: m.media.type, name: m.media.name };
+    if (m.direction === "in") out.file.downloadable = m.media.available === true;
+  }
   const routine = m.direction === "in" ? "received" : "sent";
   if (m.status !== routine) out.status = m.status;
   return out;
@@ -171,9 +198,16 @@ function requireString(args, name) {
  * @param {string} [options.filesDir] — the only directory send_file may read
  *   from. Unset, send_file is disabled: an agent must never be able to send a
  *   customer an arbitrary file from this machine.
+ * @param {string} [options.downloadDir] — where download_media writes files
  * @param {function} [options.fetch]
  */
-function createMcpServer({ baseUrl, apiKey, filesDir, fetch = globalThis.fetch }) {
+function createMcpServer({
+  baseUrl,
+  apiKey,
+  filesDir,
+  downloadDir = path.join(os.tmpdir(), "whatsapp-mcp-media"),
+  fetch = globalThis.fetch,
+}) {
   const base = baseUrl.replace(/\/+$/, "");
 
   /**
@@ -270,6 +304,37 @@ function createMcpServer({ baseUrl, apiKey, filesDir, fetch = globalThis.fetch }
       if (args.gif_playback === true) form.append("gifPlayback", "true");
       const { message } = await api("POST", `/conversations/${encodeURIComponent(id)}/messages`, form);
       return { queued: true, seq: message.seq, file: { type: message.media.type, name: message.media.name } };
+    },
+
+    async download_media(args) {
+      const id = requireString(args, "conversation_id");
+      if (!Number.isInteger(args.seq) || args.seq < 1) throw new ToolError("Falta seq (entero >= 1).");
+      const conv = encodeURIComponent(id);
+      const page = await api("GET", `/conversations/${conv}/messages?since=${args.seq - 1}&limit=1`);
+      const message = page.messages.find((m) => m.seq === args.seq);
+      if (!message || !message.media) throw new ToolError(`El mensaje ${args.seq} no tiene un adjunto.`);
+
+      let res;
+      try {
+        res = await fetch(`${base}/conversations/${conv}/messages/${encodeURIComponent(message.id)}/media`, {
+          headers: { "x-api-key": apiKey },
+        });
+      } catch (err) {
+        throw new ToolError(`No se pudo contactar al servicio de WhatsApp (${err.message}).`);
+      }
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new ToolError(data?.message || `No se pudo bajar el adjunto (HTTP ${res.status}).`);
+      }
+      const bytes = Buffer.from(await res.arrayBuffer());
+
+      fs.mkdirSync(downloadDir, { recursive: true });
+      const name = message.media.name
+        ? `${id}-${args.seq}-${path.basename(message.media.name)}`
+        : `${id}-${args.seq}${extensionOf(message.media.mimetype)}`;
+      const file = path.join(fs.realpathSync(downloadDir), name);
+      fs.writeFileSync(file, bytes);
+      return { path: file, type: message.media.type, mimetype: message.media.mimetype, size: bytes.length };
     },
 
     async mark_read(args) {

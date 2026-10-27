@@ -15,6 +15,7 @@ const { createRouter } = require("../../lib/api");
 const { createConversationStore } = require("../../lib/conversation-store");
 const { createPrincipalStore } = require("../../lib/principal-store");
 const { createSubscriptionStore } = require("../../lib/subscription-store");
+const { createMediaStore } = require("../../lib/media-store");
 
 const ADMIN = "admin-key";
 
@@ -65,6 +66,7 @@ async function startChatApp({
   const principals = createPrincipalStore({ dbPath: chatDb });
   const subscriptions = createSubscriptionStore({ dbPath: chatDb });
   const store = createJobStore({ dbPath: path.join(tmpDir, "queue.db") });
+  const media = createMediaStore({ dir: path.join(tmpDir, "media") });
   const queue = createMessageQueue({
     store,
     minDelayMs: 0,
@@ -86,6 +88,7 @@ async function startChatApp({
     agentCanOpenConversations,
     agentOpenPerHour,
     typingRenewMs,
+    media,
   }));
   queue.start();
   const server = app.listen(0);
@@ -130,6 +133,7 @@ async function startChatApp({
     principals,
     conversations,
     subscriptions,
+    media,
     jobs: store,
     async close() {
       await new Promise((resolve) => server.close(resolve));

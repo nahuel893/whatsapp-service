@@ -109,6 +109,16 @@ test("the decrypted retry of an attachment completes its media too", () => {
   assert.deepEqual(fixed.message.media, media);
 });
 
+test("attachMedia links stored bytes to an inbound message, and mediaIds lists them", () => {
+  const media = { type: "voice", name: null, mimetype: "audio/ogg; codecs=opus", size: 4 };
+  const { message } = store.recordInbound(inbound({ text: null, media }));
+  assert.equal(store.attachMedia(message.id, "med_00000000000000aa"), true);
+  assert.equal(store.getMessage(message.id).mediaId, "med_00000000000000aa");
+  assert.deepEqual([...store.mediaIds()], ["med_00000000000000aa"]);
+  assert.equal(store.attachMedia("msg_0000000000000000", "med_00000000000000bb"), false);
+  assert.equal(store.getMessage("msg_0000000000000000"), null);
+});
+
 test("seq is monotonic within a conversation and independent across them", () => {
   const seqs = [
     store.recordInbound(inbound()).message.seq,

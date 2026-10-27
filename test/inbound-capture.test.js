@@ -1,6 +1,6 @@
 "use strict";
 
-const { test, beforeEach, afterEach } = require("node:test");
+const { test, describe, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -168,4 +168,127 @@ test("includeGroups: true captures group messages", () => {
   createInboundCapture({ transport, store, logger, includeGroups: true });
   transport.receive({ address: "memory:team", author: "memory:bob", text: "hola", externalId: "G1", kind: "group" });
   assert.equal(store.listMessages(store.findByAddress("memory:team").id).length, 1);
+});
+
+describe("downloading attachments", () => {
+  const { createMediaStore } = require("../lib/media-store");
+  const VOICE = { type: "voice", name: null, mimetype: "audio/ogg; codecs=opus", size: 4 };
+
+  function setupDownloads(options = {}) {
+    const media = createMediaStore({ dir: path.join(tmpDir, "media") });
+    const stored = [];
+    const capture = createInboundCapture({
+      transport,
+      store,
+      logger,
+      media,
+      mediaTypes: new Set(["voice", "audio"]),
+      maxMediaBytes: 10,
+      onStored: (event) => stored.push(event),
+      ...options,
+    });
+    const messages = () => store.listMessages(store.resolveConversation("memory:alice").id);
+    return { media, stored, capture, messages };
+  }
+
+  test("a configured type is downloaded, linked, and only then announced", async () => {
+    const { media, stored, capture, messages } = setupDownloads();
+    let calls = 0;
+    transport.receive({
+      address: "memory:alice",
+      externalId: "V",
+      media: VOICE,
+      download: async () => (calls++, Buffer.from("opus")),
+    });
+    assert.equal(messages().length, 1, "stored before the download");
+    assert.equal(stored.length, 0, "not announced before the download");
+
+    await capture.settled();
+    const [msg] = messages();
+    assert.equal(calls, 1);
+    assert.equal(media.read(msg.mediaId).toString(), "opus");
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0].message.mediaId, msg.mediaId);
+  });
+
+  test("a type not configured is not downloaded and is announced at once", async () => {
+    const { stored, capture, messages } = setupDownloads();
+    let calls = 0;
+    transport.receive({
+      address: "memory:alice",
+      externalId: "I",
+      media: { type: "image", name: null, mimetype: "image/jpeg", size: 3 },
+      download: async () => (calls++, Buffer.from("jpg")),
+    });
+    assert.equal(stored.length, 1);
+    await capture.settled();
+    assert.equal(calls, 0);
+    assert.equal(messages()[0].mediaId, null);
+  });
+
+  test("a file over the size limit is skipped, by its declared or its real size", async () => {
+    const { stored, capture, messages } = setupDownloads();
+    let calls = 0;
+    transport.receive({
+      address: "memory:alice",
+      externalId: "BIG",
+      media: { ...VOICE, size: 11 },
+      download: async () => (calls++, Buffer.alloc(11)),
+    });
+    transport.receive({
+      address: "memory:alice",
+      externalId: "LIES",
+      media: { ...VOICE, size: null },
+      download: async () => Buffer.alloc(11),
+    });
+    await capture.settled();
+    assert.equal(calls, 0, "the declared size is enough to skip");
+    assert.deepEqual(messages().map((m) => m.mediaId), [null, null]);
+    assert.equal(stored.length, 2, "both are still announced");
+  });
+
+  test("a failed download is logged, the message keeps no file and is still announced", async () => {
+    const { stored, capture, messages } = setupDownloads();
+    transport.receive({
+      address: "memory:alice",
+      externalId: "F",
+      media: VOICE,
+      download: async () => {
+        throw new Error("cdn 410");
+      },
+    });
+    await capture.settled();
+    assert.equal(messages()[0].mediaId, null);
+    assert.equal(stored.length, 1);
+    const errors = logs.filter((l) => l.level === "error");
+    assert.equal(errors.length, 1);
+    assert.match(errors[0].obj.err.message, /cdn 410/);
+  });
+
+  test("without a media store nothing is downloaded", async () => {
+    const stored = [];
+    const capture = createInboundCapture({ transport, store, logger, onStored: (e) => stored.push(e) });
+    let calls = 0;
+    transport.receive({ address: "memory:alice", externalId: "V", media: VOICE, download: async () => (calls++, Buffer.from("x")) });
+    await capture.settled();
+    assert.equal(calls, 0);
+    assert.equal(stored.length, 1);
+  });
+});
+
+test("config: attachment download is off by default and lives in DATA_DIR/media", () => {
+  const configPath = JSON.stringify(path.join(__dirname, "..", "lib", "config.js"));
+  const read = (env) =>
+    JSON.parse(
+      execFileSync(
+        process.execPath,
+        ["-e", `const c=require(${configPath});console.log(JSON.stringify({t:[...c.INBOUND_MEDIA_TYPES],m:c.INBOUND_MEDIA_MAX_MB,d:c.MEDIA_DIR}))`],
+        { cwd: tmpDir, env: { PATH: process.env.PATH, ...env } }
+      )
+    );
+  const dataDir = path.join(tmpDir, "data");
+  assert.deepEqual(read({ DATA_DIR: dataDir }), { t: [], m: 16, d: path.join(dataDir, "media") });
+  assert.deepEqual(read({ INBOUND_MEDIA_TYPES: " voice, audio ,," }).t, ["voice", "audio"]);
+  assert.equal(read({ INBOUND_MEDIA_MAX_MB: "5" }).m, 5);
+  assert.throws(() => read({ INBOUND_MEDIA_TYPES: "voice,mp3" }), /INBOUND_MEDIA_TYPES/);
 });

@@ -4,7 +4,7 @@ Todo lo abierto del servicio, por área. Cada ítem dice qué falta y por qué,
 para poder retomarlo sin la sesión que lo originó. Marcar con `[x]` al cerrar y
 anotar la versión o el commit.
 
-Última actualización: 2026-10-26.
+Última actualización: 2026-10-27.
 
 ## Incidente del 2026-10-16 (OOM + disco lleno)
 
@@ -85,6 +85,12 @@ quedaron desvinculados.
   `INBOUND_MEDIA_TYPES` a `MEDIA_DIR`, se sirven por
   `GET …/messages/:id/media` y el MCP `download_media`; se borran con la
   retención del chat. v0.10.0.
+- [ ] Validar en vivo (v0.10.0, producción desde 2026-10-27): que una nota
+  de voz recibida quede con `available: true` y se baje con `download_media`;
+  que una nota de voz enviada (`.ogg`) llegue como nota de voz; que el link
+  de `call-link` abra una llamada; y que una llamada entrante aparezca en el
+  chat. Los tests usan dobles de Baileys: nada de esto se probó contra
+  WhatsApp.
 - [ ] Transcribir notas de voz. El servicio no lo hace; hoy no hay
   `whisper` instalado en esta máquina (sí `ffmpeg`).
 - [ ] Convertir el markdown de los agentes al formato de WhatsApp (`**` → `*`,

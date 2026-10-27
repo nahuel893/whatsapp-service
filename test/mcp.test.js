@@ -211,6 +211,8 @@ describe("send_file", () => {
     fs.writeFileSync(path.join(dir, "catalogo.pdf"), "%PDF-catalogo");
     fs.writeFileSync(path.join(dir, "foto.png"), "png");
     fs.writeFileSync(path.join(dir, "anim.mp4"), "mp4");
+    fs.writeFileSync(path.join(dir, "nota.ogg"), "opus");
+    fs.writeFileSync(path.join(dir, "tema.mp3"), "mp3");
     fs.writeFileSync(path.join(outside, "secreto.txt"), "no");
     fs.symlinkSync(path.join(outside, "secreto.txt"), path.join(dir, "atajo.txt"));
     const server = createMcpServer({ baseUrl: ctx.app.base, apiKey: ctx.key, filesDir: allowed ? dir : undefined });
@@ -245,6 +247,19 @@ describe("send_file", () => {
     assert.equal(app.sent[0].content.gifPlayback, undefined);
     assert.equal(app.sent[1].content.gifPlayback, true);
     assert.equal(app.sent[1].content.mimetype, "video/mp4");
+  });
+
+  test("sends an ogg as a voice note and an mp3 as an audio file", async (t) => {
+    const { app, call, conv } = await setupFiles(t);
+    const voice = await call("send_file", { conversation_id: conv.id, path: "nota.ogg" });
+    assert.equal(voice.isError, undefined, text(voice));
+    assert.match(text(voice), /"voice"/);
+    const audio = await call("send_file", { conversation_id: conv.id, path: "tema.mp3" });
+    assert.match(text(audio), /"audio"/);
+    await app.drained();
+
+    assert.equal(app.sent[0].content.ptt, true);
+    assert.equal(app.sent[1].content.mimetype, "audio/mpeg");
   });
 
   test("gif_playback on a file that is not an mp4 is an actionable error", async (t) => {

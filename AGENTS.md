@@ -342,7 +342,9 @@ mimetype, y queda en `media.type`:
 | `image/jpeg`, `image/png`, `image/webp` | — | imagen, se ve en el chat | `image` |
 | `video/mp4` | ausente o `false` | video, se reproduce en el chat | `video` |
 | `video/mp4` | `true` | **GIF animado**: en loop y sin sonido | `gif` |
-| cualquier otro (incluido `image/gif`) | — | documento con su nombre | `document` |
+| `audio/ogg`, `audio/opus` | — | **nota de voz** (sale como `audio/ogg; codecs=opus`, `ptt`) | `voice` |
+| `audio/mpeg`, `audio/mp4`, `audio/aac`, `audio/x-m4a` | — | archivo de audio con reproductor | `audio` |
+| cualquier otro (incluido `image/gif` y `audio/wav`) | — | documento con su nombre | `document` |
 
 WhatsApp no tiene GIF nativo: un GIF animado es un mp4 con `gifPlayback`. El
 servicio no convierte; el consumidor manda el mp4 (H.264, `yuv420p`, lados
@@ -351,6 +353,12 @@ pares, sin audio, p. ej. `ffmpeg -i a.gif -movflags faststart -pix_fmt yuv420p
 otro tipo, o sin archivo, es 400 `invalid_request`; un valor que no sea
 `true`/`false`, también. Un `image/gif` sin flag sigue saliendo como documento,
 como antes.
+
+**Audio:** WhatsApp no muestra caption en un audio, así que un audio con
+`caption` es 400 `invalid_request`: el texto va en otro mensaje. Para que
+llegue como nota de voz, el archivo tiene que ser ogg/opus de verdad (p. ej.
+`ffmpeg -i a.mp3 -c:a libopus -b:a 32k -ac 1 nota.ogg`); el servicio no
+convierte.
 
 Todos van por el mismo carril y cuentan para el mismo tope. Los bytes viajan en
 la cola y se borran al enviarse; la transcripción guarda sólo
@@ -417,7 +425,7 @@ POST /conversations/:id/read {seq: next}     → marcar hasta dónde procesé
 
 Servidor MCP por stdio, sin dependencias, que expone la API como
 herramientas: `list_inbox`, `read_new_messages` (con `mark_read`), `reply`,
-`send_file` (con `gif_playback` para un mp4 animado), `mark_read` y
+`send_file` (con `gif_playback` para un mp4 animado; `.ogg` sale como nota de voz), `mark_read` y
 `get_transcript`. `send_file` sólo puede leer
 archivos dentro de `WA_MCP_FILES_DIR` (resuelve symlinks y rechaza lo que caiga
 afuera); sin esa variable, la herramienta está deshabilitada. Salidas compactas y errores accionables

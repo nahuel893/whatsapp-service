@@ -111,6 +111,9 @@ function runTransportContract(name, makeFixture) {
       const gif = { video: { data: Buffer.from("mp4"), mimetype: "video/mp4" }, caption: "", gifPlayback: true };
       await transport.send(addr, gif);
       assert.deepEqual(lastSent().content, gif);
+      const voice = { audio: { data: Buffer.from("opus"), mimetype: "audio/ogg; codecs=opus" }, ptt: true };
+      await transport.send(addr, voice);
+      assert.deepEqual(lastSent().content, voice);
 
       const doc = {
         document: { data: Buffer.from("xlsx"), fileName: "a.xlsx", mimetype: "application/x" },

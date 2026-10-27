@@ -69,7 +69,9 @@ const TOOLS = [
     name: "send_file",
     description:
       "Send a file to the customer of a conversation: images (jpg, png, webp) " +
-      "show inline, mp4 plays as a video, anything else arrives as a document. " +
+      "show inline, mp4 plays as a video, ogg/opus arrives as a voice note and " +
+      "mp3/m4a/aac as an audio file (audio takes no caption), anything else " +
+      "arrives as a document. " +
       "For an animated GIF, send it as an mp4 with gif_playback (WhatsApp has no " +
       "native GIF). `path` is relative to the directory this server is allowed " +
       "to read from.",
@@ -128,6 +130,11 @@ const MIME_BY_EXTENSION = {
   ".webp": "image/webp",
   ".gif": "image/gif",
   ".mp4": "video/mp4",
+  ".ogg": "audio/ogg",
+  ".opus": "audio/ogg",
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
   ".pdf": "application/pdf",
   ".csv": "text/csv",
   ".txt": "text/plain",

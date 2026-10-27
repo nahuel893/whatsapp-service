@@ -81,6 +81,9 @@ function toDomainContent(content) {
       ...(content.gifPlayback ? { gifPlayback: true } : {}),
     };
   }
+  if ("audio" in content) {
+    return { audio: { data: content.audio, mimetype: content.mimetype }, ...(content.ptt ? { ptt: true } : {}) };
+  }
   return {
     document: { data: content.document, fileName: content.fileName, mimetype: content.mimetype },
     caption: content.caption,
@@ -181,6 +184,22 @@ describe("BaileysTransport — provider specifics", () => {
       caption: "",
       mimetype: "video/mp4",
       gifPlayback: true,
+    });
+  });
+
+  test("send() hands Baileys an audio, and a voice note flagged ptt", async () => {
+    const fake = createFakeManager();
+    const transport = createBaileysTransport(fake.manager);
+    const addr = { jid: `${PHONE}@s.whatsapp.net` };
+
+    await transport.send(addr, { audio: { data: Buffer.from("a"), mimetype: "audio/mpeg" } });
+    await transport.send(addr, { audio: { data: Buffer.from("v"), mimetype: "audio/ogg; codecs=opus" }, ptt: true });
+
+    assert.deepEqual(fake.sent[0].content, { audio: Buffer.from("a"), mimetype: "audio/mpeg" });
+    assert.deepEqual(fake.sent[1].content, {
+      audio: Buffer.from("v"),
+      mimetype: "audio/ogg; codecs=opus",
+      ptt: true,
     });
   });
 

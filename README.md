@@ -244,6 +244,8 @@ opcional y `gifPlayback` opcional:
 | `image/jpeg`, `image/png`, `image/webp` | — | imagen |
 | `video/mp4` | ausente o `false` | video |
 | `video/mp4` | `true` | GIF animado (en loop, sin sonido) |
+| `audio/ogg`, `audio/opus` | — | nota de voz (sin caption) |
+| `audio/mpeg`, `audio/mp4`, `audio/aac` | — | archivo de audio (sin caption) |
 | cualquier otro, incluido `image/gif` | — | documento |
 
 WhatsApp no tiene GIF nativo: un GIF animado es un mp4 con `gifPlayback`. El

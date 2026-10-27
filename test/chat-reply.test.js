@@ -273,6 +273,57 @@ describe("POST /conversations/:id/messages", () => {
       assert.equal(off.body.message.media.type, "video");
     });
 
+    test("an ogg/opus file goes out as a voice note", async (t) => {
+      const { app, key, conv } = await setup(t);
+      const res = await upload(app, conv, key, {
+        file: { data: Buffer.from("opus"), type: "audio/ogg", name: "nota.ogg" },
+      });
+      assert.equal(res.status, 202);
+      assert.deepEqual(res.body.message.media, { type: "voice", name: "nota.ogg", mimetype: "audio/ogg", size: 4 });
+      await app.drained();
+
+      const { content } = app.sent[0];
+      assert.deepEqual(Object.keys(content).sort(), ["audio", "mimetype", "ptt"]);
+      assert.equal(Buffer.from(content.audio).toString(), "opus");
+      assert.equal(content.mimetype, "audio/ogg; codecs=opus");
+      assert.equal(content.ptt, true);
+    });
+
+    test("an mp3 or m4a goes out as an audio file, not a voice note", async (t) => {
+      const { app, key, conv } = await setup(t);
+      for (const [type, name] of [["audio/mpeg", "tema.mp3"], ["audio/mp4", "tema.m4a"]]) {
+        const res = await upload(app, conv, key, { file: { data: Buffer.from("a"), type, name } });
+        assert.equal(res.body.message.media.type, "audio", type);
+      }
+      await app.drained();
+      for (const { content } of app.sent) {
+        assert.deepEqual(Object.keys(content).sort(), ["audio", "mimetype"]);
+      }
+      assert.deepEqual(app.sent.map((s) => s.content.mimetype), ["audio/mpeg", "audio/mp4"]);
+    });
+
+    test("an audio with a caption is rejected: WhatsApp shows no caption on audio", async (t) => {
+      const { app, key, conv } = await setup(t);
+      const res = await upload(app, conv, key, {
+        file: { data: Buffer.from("opus"), type: "audio/ogg", name: "nota.ogg" },
+        caption: "escuchá",
+      });
+      assert.equal(res.status, 400);
+      assert.equal(res.body.error, "invalid_request");
+      assert.match(res.body.message, /caption/);
+      await app.drained();
+      assert.equal(app.sent.length, 0);
+    });
+
+    test("an audio WhatsApp cannot play inline is still sent as a document", async (t) => {
+      const { app, key, conv } = await setup(t);
+      const res = await upload(app, conv, key, {
+        file: { data: Buffer.from("wav"), type: "audio/wav", name: "a.wav" },
+        caption: "crudo",
+      });
+      assert.equal(res.body.message.media.type, "document");
+    });
+
     test("the transcript shows the file, never its bytes", async (t) => {
       const { app, key, conv } = await setup(t);
       await upload(app, conv, key, { file: { data: Buffer.from("x"), type: "image/jpeg", name: "a.jpg" } });

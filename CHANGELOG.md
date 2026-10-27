@@ -41,7 +41,8 @@ anteriores al chat bidireccional (`/send-*`, `/status`, `/queue/*`, `/groups`,
   sale como `application/octet-stream`, siempre como descarga, con `nosniff` y
   CSP `sandbox`.
 - La descarga es por stream y se corta al pasar el tope, aunque el tamaño
-  declarado mienta; a lo sumo dos a la vez.
+  declarado mienta; a lo sumo dos a la vez, y cada una se aborta a los 60 s
+  (el mensaje se avisa igual, sin archivo).
 - `download_media` usa por defecto un directorio temporal privado (0700) y
   reemplaza, sin seguir, un symlink en el nombre destino.
 - Un link de llamada reserva su lugar en el tope mientras WhatsApp responde:

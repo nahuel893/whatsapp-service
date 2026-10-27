@@ -268,8 +268,27 @@ describe("downloading attachments", () => {
       });
     }
     await capture.settled();
-    assert.deepEqual(caps, Array(4).fill({ maxBytes: 10 }));
+    assert.deepEqual(caps.map((c) => c.maxBytes), [10, 10, 10, 10]);
     assert.equal(peak, 2);
+  });
+
+  test("a stalled download times out, frees its slot, aborts, and the message is still announced", async () => {
+    const { stored, capture, messages } = setupDownloads({ downloadTimeoutMs: 20 });
+    const signals = [];
+    const stall = (options) => {
+      signals.push(options.signal);
+      return new Promise(() => {});
+    };
+    for (const id of ["S1", "S2"]) {
+      transport.receive({ address: "memory:alice", externalId: id, media: VOICE, download: stall });
+    }
+    transport.receive({ address: "memory:alice", externalId: "OK", media: VOICE, download: async () => Buffer.from("opus") });
+    await capture.settled();
+
+    assert.deepEqual(messages().map((m) => m.mediaId === null), [true, true, false], "the third still downloads");
+    assert.equal(stored.length, 3);
+    assert.ok(signals.every((s) => s.aborted), "the stalled downloads are told to stop");
+    assert.equal(logs.filter((l) => l.level === "error").length, 2);
   });
 
   test("a failed download is logged, the message keeps no file and is still announced", async () => {

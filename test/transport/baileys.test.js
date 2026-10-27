@@ -383,6 +383,13 @@ describe("BaileysTransport — provider specifics", () => {
       await assert.rejects(readCapped(endless, 10), /10 bytes/);
       assert.ok(pulled < 10, "stops reading once over the cap");
       assert.equal((await readCapped(Readable.from([Buffer.from("ab"), Buffer.from("c")]), 10)).toString(), "abc");
+
+      const controller = new AbortController();
+      const stalled = new Readable({ read() {} });
+      const pending = readCapped(stalled, 10, controller.signal);
+      controller.abort(new Error("timed out"));
+      await assert.rejects(pending, /timed out/);
+      assert.equal(stalled.destroyed, true);
     });
 
     test("wrapped content (caption document, view once, disappearing chat) is unwrapped", () => {

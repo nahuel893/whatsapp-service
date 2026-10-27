@@ -411,6 +411,27 @@ Va por el **carril `conversation`** de la cola:
   tope de respuestas. Mismos permisos que leer y responder (404 sin grant). Un
   canal que no los soporte responde 501 `not_supported`.
 
+### Llamadas
+
+WhatsApp Web (Baileys) **no puede hacer ni atender llamadas**: no maneja audio
+en tiempo real. Lo que el servicio ofrece:
+
+| Método | Endpoint | Body | Response |
+|---|---|---|---|
+| POST | `/conversations/:id/call-link` | `{"type": "voice"\|"video", "text"?}` (default `voice`) | **202** `{ok, link, message, job_id}` · 502 `call_link_failed` · 501 `not_supported` |
+
+- **Link de llamada:** el servicio pide a WhatsApp un link
+  (`https://call.whatsapp.com/voice/…`) y lo manda como respuesta, con el
+  `text` opcional adelante. El contacto lo toca y llama a este número; **se
+  atiende desde el teléfono**. Cuenta como una respuesta más: mismo carril,
+  mismo tope.
+- **Llamadas entrantes:** con `INBOUND_CAPTURE=true`, cada llamada que entra
+  queda en la conversación como un mensaje con `text: null` y
+  `call: {type: "voice"|"video"}` (el campo sólo aparece en llamadas). Se
+  registra una vez, al sonar; no dice si se atendió. Cuenta como no leído y
+  sale por el webhook. El servicio no la rechaza: el teléfono sigue sonando.
+  Las llamadas de grupo no se registran.
+
 ### El ciclo de un agente
 
 ```text
@@ -430,7 +451,7 @@ POST /conversations/:id/read {seq: next}     → marcar hasta dónde procesé
 Servidor MCP por stdio, sin dependencias, que expone la API como
 herramientas: `list_inbox`, `read_new_messages` (con `mark_read`), `reply`,
 `send_file` (con `gif_playback` para un mp4 animado; `.ogg` sale como nota de voz), `mark_read` y
-`get_transcript` y `download_media` (guarda un adjunto recibido en
+`get_transcript`, `send_call_link` y `download_media` (guarda un adjunto recibido en
 `WA_MCP_DOWNLOAD_DIR`, por defecto `<tmp>/whatsapp-mcp-media`, y devuelve la
 ruta). `send_file` sólo puede leer
 archivos dentro de `WA_MCP_FILES_DIR` (resuelve symlinks y rechaza lo que caiga
@@ -500,6 +521,8 @@ marcador. Webhook para la latencia, cursor para la garantía.
 - **Payload:** `{event, deliveryId, conversation{id, channel, address},
   message{id, seq, direction, author, text, status, at, media}}`. `deliveryId` es igual
   a `x-webhook-id`. `message.direction` es siempre `"in"`.
+- **Llamadas:** una llamada entrante llega como `message.created` con
+  `message.call: {type}` (ver § Llamadas).
 - **Eventos:** `message.created` (nuevo) y `message.updated` (un
   `undecryptable` que se completó: **mismo `message.id` y `seq`**, ahora con
   texto). Deduplicar por `(message.id, status)`, no sólo por `message.id`.

@@ -87,6 +87,7 @@ test("recordInbound stores the message in domain shape", () => {
       text: "buenas",
       mediaId: null,
       media: null,
+      call: null,
       replyTo: null,
       status: "received",
       at: "2026-01-01T00:00:00.000Z",
@@ -107,6 +108,12 @@ test("the decrypted retry of an attachment completes its media too", () => {
   const fixed = store.recordInbound(inbound({ externalId: "RM", text: "foto", media }));
   assert.equal(fixed.outcome, "completed");
   assert.deepEqual(fixed.message.media, media);
+});
+
+test("recordInbound stores an incoming call", () => {
+  const { message } = store.recordInbound(inbound({ text: null, call: { type: "voice" } }));
+  assert.deepEqual(message.call, { type: "voice" });
+  assert.deepEqual(store.listMessages(message.conversationId)[0].call, { type: "voice" });
 });
 
 test("attachMedia links stored bytes to an inbound message, and mediaIds lists them", () => {

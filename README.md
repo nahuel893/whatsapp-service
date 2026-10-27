@@ -265,12 +265,20 @@ size}`, con `type` `image`, `video`, `gif`, `audio`, `voice` (nota de voz),
 `INBOUND_MEDIA_TYPES` (`available: true`) y se pide con
 `GET /conversations/:id/messages/:messageId/media`.
 
+### Llamadas
+
+WhatsApp Web no puede hacer ni atender llamadas. En cambio:
+`POST /conversations/:id/call-link` (`{"type": "voice"|"video", "text"?}`)
+manda un link de llamada que el contacto toca para llamar al número (se
+atiende desde el teléfono), y las llamadas entrantes quedan en la conversación
+como un mensaje con `call: {type}`.
+
 ### Servidor MCP
 
 `packages/mcp` expone la API como herramientas para un agente por stdio, sin
 dependencias: `list_inbox`, `read_new_messages`, `reply`, `send_file`,
-`mark_read`, `get_transcript` y `download_media` (baja un adjunto recibido a
-un archivo local). `send_file` sólo lee dentro de
+`mark_read`, `get_transcript`, `download_media` (baja un adjunto recibido a
+un archivo local) y `send_call_link`. `send_file` sólo lee dentro de
 `WA_MCP_FILES_DIR`; sin esa variable queda deshabilitada.
 
 ```json

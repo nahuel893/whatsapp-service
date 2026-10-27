@@ -72,6 +72,7 @@ describe("protocol", () => {
       "mark_read",
       "read_new_messages",
       "reply",
+      "send_call_link",
       "send_file",
     ]);
     for (const tool of tools) {
@@ -348,5 +349,33 @@ describe("download_media", () => {
     const { call, conv } = await setupVoice(t);
     const transcript = JSON.parse(text(await call("get_transcript", { conversation_id: conv.id, last: 1 })));
     assert.deepEqual(transcript.messages[0].file, { type: "voice", name: null, downloadable: true });
+  });
+});
+
+describe("calls", () => {
+  test("send_call_link sends a voice or video link and returns it", async (t) => {
+    const { app, call, conv } = await setup(t);
+    const voice = await call("send_call_link", { conversation_id: conv.id });
+    assert.equal(voice.isError, undefined, text(voice));
+    assert.equal(JSON.parse(text(voice)).link, "https://call.whatsapp.com/voice/TOKEN123");
+    const video = await call("send_call_link", { conversation_id: conv.id, video: true, text: "Te espero" });
+    assert.equal(JSON.parse(text(video)).link, "https://call.whatsapp.com/video/TOKEN123");
+    await app.drained();
+    assert.equal(app.sent[1].content.text, "Te espero\nhttps://call.whatsapp.com/video/TOKEN123");
+  });
+
+  test("an incoming call shows in compact form", async (t) => {
+    const { app, call, conv } = await setup(t);
+    app.conversations.recordInbound({
+      externalId: "call-1",
+      address: conv.address,
+      author: conv.address,
+      text: null,
+      call: { type: "voice" },
+      status: "received",
+      at: new Date().toISOString(),
+    });
+    const transcript = JSON.parse(text(await call("get_transcript", { conversation_id: conv.id, last: 1 })));
+    assert.equal(transcript.messages[0].call, "voice");
   });
 });

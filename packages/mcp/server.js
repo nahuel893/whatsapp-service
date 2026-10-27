@@ -104,6 +104,22 @@ const TOOLS = [
     },
   },
   {
+    name: "send_call_link",
+    description:
+      "Send the customer a WhatsApp call link: they tap it to start a voice " +
+      "(or video) call with this account, answered on its phone. The service " +
+      "cannot speak in a call itself. Optional text goes before the link.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        conversation_id: { type: "string" },
+        video: { type: "boolean", description: "A video call instead of voice." },
+        text: { type: "string", maxLength: 3996 },
+      },
+      required: ["conversation_id"],
+    },
+  },
+  {
     name: "mark_read",
     description: "Mark the conversation as read up to a message seq.",
     inputSchema: {
@@ -175,6 +191,7 @@ function compact(m) {
     out.file = { type: m.media.type, name: m.media.name };
     if (m.direction === "in") out.file.downloadable = m.media.available === true;
   }
+  if (m.call) out.call = m.call.type;
   const routine = m.direction === "in" ? "received" : "sent";
   if (m.status !== routine) out.status = m.status;
   return out;
@@ -335,6 +352,14 @@ function createMcpServer({
       const file = path.join(fs.realpathSync(downloadDir), name);
       fs.writeFileSync(file, bytes);
       return { path: file, type: message.media.type, mimetype: message.media.mimetype, size: bytes.length };
+    },
+
+    async send_call_link(args) {
+      const id = requireString(args, "conversation_id");
+      const body = { type: args.video === true ? "video" : "voice" };
+      if (typeof args.text === "string" && args.text !== "") body.text = args.text;
+      const { link, message } = await api("POST", `/conversations/${encodeURIComponent(id)}/call-link`, body);
+      return { queued: true, seq: message.seq, link };
     },
 
     async mark_read(args) {

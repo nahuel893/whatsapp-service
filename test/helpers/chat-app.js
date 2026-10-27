@@ -25,7 +25,7 @@ const ADMIN = "admin-key";
  */
 function fakeManager() {
   let counter = 0;
-  const control = { sent: [], presence: [], reads: [], failSends: false, connected: true };
+  const control = { sent: [], presence: [], reads: [], callLinks: [], callLinkToken: "TOKEN123", failSends: false, connected: true };
   const sock = {
     async sendMessage(jid, content) {
       if (control.failSends) throw new Error("socket closed");
@@ -40,6 +40,10 @@ function fakeManager() {
     },
     async readMessages(keys) {
       control.reads.push(...keys);
+    },
+    async createCallLink(type) {
+      control.callLinks.push(type);
+      return control.callLinkToken;
     },
   };
   const manager = {

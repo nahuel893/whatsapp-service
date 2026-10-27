@@ -310,6 +310,56 @@ describe("BaileysTransport — provider specifics", () => {
       assert.equal("download" in received[1], false, "no download without an attachment");
     });
 
+    test("an incoming call offer is reported once, by phone, with its type", () => {
+      const { fake, received } = setup();
+      const call = (status, extra = {}) => ({
+        type: "call",
+        data: [
+          {
+            id: "CALL1",
+            chatId: "100000000000000@lid",
+            from: "100000000000000@lid",
+            callerPn: `${PHONE}@s.whatsapp.net`,
+            date: new Date("2026-01-01T00:00:00Z"),
+            status,
+            offline: false,
+            ...extra,
+          },
+        ],
+      });
+      fake.emit(call("offer", { isVideo: false }));
+      fake.emit(call("ringing"));
+      fake.emit(call("timeout"));
+      fake.emit(call("offer", { id: "CALL2", isVideo: true }));
+      fake.emit(call("offer", { id: "CALL3", isGroup: true, groupJid: "123@g.us" }));
+
+      assert.equal(received.length, 2, "only offers, and no group calls");
+      assert.deepEqual(received[0], {
+        externalId: "call-CALL1",
+        address: `whatsapp:+${PHONE}`,
+        author: `whatsapp:+${PHONE}`,
+        text: null,
+        media: null,
+        call: { type: "voice" },
+        status: "received",
+        kind: "direct",
+        at: "2026-01-01T00:00:00.000Z",
+      });
+      assert.deepEqual(received[1].call, { type: "video" });
+    });
+
+    test("createCallLink() returns the link URL for a voice or video call", async () => {
+      const fake = createFakeManager();
+      const asked = [];
+      fake.manager.getSock().createCallLink = async (type) => (asked.push(type), "TOK");
+      const transport = createBaileysTransport(fake.manager);
+      assert.equal(await transport.createCallLink("voice"), "https://call.whatsapp.com/voice/TOK");
+      assert.equal(await transport.createCallLink("video"), "https://call.whatsapp.com/video/TOK");
+      assert.deepEqual(asked, ["audio", "video"]);
+      fake.manager.getSock().createCallLink = async () => undefined;
+      await assert.rejects(transport.createCallLink("voice"), /link/);
+    });
+
     test("wrapped content (caption document, view once, disappearing chat) is unwrapped", () => {
       const { fake, received } = setup();
       const jid = `${PHONE}@s.whatsapp.net`;

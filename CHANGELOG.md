@@ -5,6 +5,48 @@ Versiones según [SemVer](https://semver.org/lang/es/). Mientras la versión sea
 anteriores al chat bidireccional (`/send-*`, `/status`, `/queue/*`, `/groups`,
 `/health`) **no**: su contrato está congelado en `test/golden/`.
 
+## [0.10.0] — 2026-10-27
+
+### Agregado
+
+- **Mandar audios.** `POST /conversations/:id/messages` con un `file`
+  `audio/ogg` u `audio/opus` sale como **nota de voz** (`media.type:
+  "voice"`); `audio/mpeg`, `audio/mp4`, `audio/aac` o `audio/x-m4a`, como
+  **archivo de audio** (`"audio"`). El puerto suma
+  `{audio: {data, mimetype}, ptt?}`. MCP: `send_file` acepta `.ogg`, `.opus`,
+  `.mp3`, `.m4a` y `.aac`.
+- **Recibir audios (y otros adjuntos).** `INBOUND_MEDIA_TYPES` (p. ej.
+  `voice,audio`) hace que la captura baje el archivo apenas llega el mensaje,
+  a `MEDIA_DIR`, con tope `INBOUND_MEDIA_MAX_MB`. El webhook sale después de la
+  descarga. `media.available` dice si está; el archivo se pide con
+  `GET /conversations/:id/messages/:messageId/media`. La retención del chat
+  borra los archivos de los mensajes purgados. MCP: `download_media` lo guarda
+  en disco y devuelve la ruta.
+- **Llamadas.** WhatsApp Web no puede hacer ni atender llamadas. En cambio,
+  `POST /conversations/:id/call-link` manda un link de llamada de voz o video
+  que el contacto toca para llamar al número, y las llamadas entrantes quedan
+  en la conversación como un mensaje con `call: {type: "voice"|"video"}`. MCP:
+  `send_call_link`.
+
+### Cambiado
+
+- Un `audio/mpeg`, `audio/mp4`, `audio/aac` o `audio/x-m4a` antes salía como
+  documento; ahora sale como audio. **Un audio con `caption` es 400**
+  (WhatsApp no muestra caption en audio): mandá el texto en otro mensaje. Otro
+  audio (p. ej. `audio/wav`) sigue saliendo como documento.
+
+### Seguridad
+
+- El archivo servido nunca repite un mimetype que un navegador pueda ejecutar:
+  sale como `application/octet-stream`, siempre como descarga, con `nosniff` y
+  CSP `sandbox`.
+- La descarga es por stream y se corta al pasar el tope, aunque el tamaño
+  declarado mienta; a lo sumo dos a la vez.
+- `download_media` usa por defecto un directorio temporal privado (0700) y
+  reemplaza, sin seguir, un symlink en el nombre destino.
+- Un link de llamada reserva su lugar en el tope mientras WhatsApp responde:
+  pedidos simultáneos no pueden pasarlo.
+
 ## [0.9.0] — 2026-10-26
 
 ### Corregido

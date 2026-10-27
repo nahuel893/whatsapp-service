@@ -393,7 +393,7 @@ la que trajo el soporte real de LID addressing, sin el cual los mensajes le
 quedaban al receptor como *"Esperando este mensaje"* de forma permanente. Vale
 el RC, pero conviene saberlo.
 
-Versión actual: **0.9.0**. Mientras la versión sea `0.x`, la API de
+Versión actual: **0.10.0**. Mientras la versión sea `0.x`, la API de
 conversaciones puede cambiar entre versiones menores; los endpoints de envío
 (`/send-*`, `/status`, `/queue/*`, `/groups`, `/health`) no, y su contrato está
 congelado en `test/golden/`.

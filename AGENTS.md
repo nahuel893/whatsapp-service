@@ -452,8 +452,8 @@ Servidor MCP por stdio, sin dependencias, que expone la API como
 herramientas: `list_inbox`, `read_new_messages` (con `mark_read`), `reply`,
 `send_file` (con `gif_playback` para un mp4 animado; `.ogg` sale como nota de voz), `mark_read` y
 `get_transcript`, `send_call_link` y `download_media` (guarda un adjunto recibido en
-`WA_MCP_DOWNLOAD_DIR`, por defecto `<tmp>/whatsapp-mcp-media`, y devuelve la
-ruta). `send_file` sólo puede leer
+`WA_MCP_DOWNLOAD_DIR`, o si no en un directorio temporal privado del proceso,
+y devuelve la ruta). `send_file` sólo puede leer
 archivos dentro de `WA_MCP_FILES_DIR` (resuelve symlinks y rechaza lo que caiga
 afuera); sin esa variable, la herramienta está deshabilitada. Salidas compactas y errores accionables
 ("esperá 30 s"). Es un consumidor más de la API pública.

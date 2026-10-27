@@ -215,16 +215,30 @@ function requireString(args, name) {
  * @param {string} [options.filesDir] — the only directory send_file may read
  *   from. Unset, send_file is disabled: an agent must never be able to send a
  *   customer an arbitrary file from this machine.
- * @param {string} [options.downloadDir] — where download_media writes files
+ * @param {string} [options.downloadDir] — where download_media writes files;
+ *   unset, a private temporary directory
  * @param {function} [options.fetch]
  */
 function createMcpServer({
   baseUrl,
   apiKey,
   filesDir,
-  downloadDir = path.join(os.tmpdir(), "whatsapp-mcp-media"),
+  downloadDir,
   fetch = globalThis.fetch,
 }) {
+  // Without a configured directory, a private one (0700, unguessable name)
+  // is created on first use: a fixed name in the shared tmpdir could be
+  // planted by another local user.
+  let privateDir = null;
+  function targetDir() {
+    if (downloadDir) {
+      fs.mkdirSync(downloadDir, { recursive: true });
+      return fs.realpathSync(downloadDir);
+    }
+    if (!privateDir) privateDir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "whatsapp-mcp-media-"));
+    return privateDir;
+  }
+
   const base = baseUrl.replace(/\/+$/, "");
 
   /**
@@ -345,12 +359,14 @@ function createMcpServer({
       }
       const bytes = Buffer.from(await res.arrayBuffer());
 
-      fs.mkdirSync(downloadDir, { recursive: true });
       const name = message.media.name
         ? `${id}-${args.seq}-${path.basename(message.media.name)}`
         : `${id}-${args.seq}${extensionOf(message.media.mimetype)}`;
-      const file = path.join(fs.realpathSync(downloadDir), name);
-      fs.writeFileSync(file, bytes);
+      const file = path.join(targetDir(), name);
+      // Whatever sits at that name (an earlier download, or a planted
+      // symlink) is removed, not followed; "wx" refuses to write through one.
+      fs.rmSync(file, { force: true });
+      fs.writeFileSync(file, bytes, { flag: "wx", mode: 0o600 });
       return { path: file, type: message.media.type, mimetype: message.media.mimetype, size: bytes.length };
     },
 

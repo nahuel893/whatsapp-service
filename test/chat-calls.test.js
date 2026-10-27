@@ -10,8 +10,8 @@ const assert = require("node:assert/strict");
 
 const { startChatApp } = require("./helpers/chat-app");
 
-async function setup(t) {
-  const app = await startChatApp();
+async function setup(t, options) {
+  const app = await startChatApp(options);
   t.after(app.close);
   const { principal, key } = app.principals.create({ name: "agente" });
   const conv = app.conversations.resolveConversation("whatsapp:+5490000000000");
@@ -71,6 +71,17 @@ describe("POST /conversations/:id/call-link", () => {
     const res = await app.call("POST", `/conversations/${other.id}/call-link`, { key, body: {} });
     assert.equal(res.status, 404);
     assert.deepEqual(app.control.callLinks, []);
+  });
+
+  test("concurrent requests cannot get past the rate limit while WhatsApp answers", async (t) => {
+    const { app, key, conv } = await setup(t, { maxRepliesPerMinute: 2 });
+    app.control.callLinkDelayMs = 50;
+    const results = await Promise.all(
+      [1, 2, 3].map(() => app.call("POST", `/conversations/${conv.id}/call-link`, { key, body: {} }))
+    );
+    assert.deepEqual(results.map((r) => r.status).sort(), [202, 202, 429]);
+    await app.drained();
+    assert.equal(app.sent.length, 2);
   });
 
   test("when WhatsApp gives no link it is a 502 and nothing is queued", async (t) => {

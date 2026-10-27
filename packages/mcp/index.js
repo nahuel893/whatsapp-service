@@ -6,7 +6,7 @@
  *
  * WA_MCP_FILES_DIR (optional) enables send_file, restricted to that directory.
  * WA_MCP_DOWNLOAD_DIR (optional) is where download_media saves files
- * (default: <tmpdir>/whatsapp-mcp-media).
+ * (default: a private <tmpdir>/whatsapp-mcp-media-XXXXXX per process).
  *
  * One JSON-RPC message per line on stdin; responses one per line on stdout.
  * stdout carries only protocol messages — diagnostics go to stderr.

@@ -252,6 +252,29 @@ describe("GET /conversations/:id/messages/:messageId/media", () => {
     });
   });
 
+  test("a type a browser could run is served as an opaque download, never inline", async (t) => {
+    const { app, key, conv } = await withVoice(t);
+    const { message } = receive(app, conv.address, null, {
+      media: { type: "document", name: "x.html", mimetype: "text/html", size: 30 },
+    });
+    app.conversations.attachMedia(message.id, app.media.save(Buffer.from("<script>alert(1)</script>")));
+
+    const res = await get(app, conv, message.id, key);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("content-type"), "application/octet-stream");
+    assert.match(res.headers.get("content-disposition"), /^attachment/);
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(res.headers.get("content-security-policy"), "sandbox");
+  });
+
+  test("a voice note keeps its type but is still sent as an attachment", async (t) => {
+    const { app, key, conv, message } = await withVoice(t);
+    app.conversations.attachMedia(message.id, app.media.save(Buffer.from("opus")));
+    const res = await get(app, conv, message.id, key);
+    assert.match(res.headers.get("content-disposition"), /^attachment/);
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+  });
+
   test("an attachment that was not downloaded is 404 media_not_available", async (t) => {
     const { app, key, conv, message } = await withVoice(t);
     const res = await get(app, conv, message.id, key);

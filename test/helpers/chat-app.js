@@ -43,6 +43,7 @@ function fakeManager() {
     },
     async createCallLink(type) {
       control.callLinks.push(type);
+      if (control.callLinkDelayMs) await new Promise((r) => setTimeout(r, control.callLinkDelayMs));
       return control.callLinkToken;
     },
   };

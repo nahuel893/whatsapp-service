@@ -247,6 +247,31 @@ describe("downloading attachments", () => {
     assert.equal(stored.length, 2, "both are still announced");
   });
 
+  test("the size cap is handed to download(), and at most two run at once", async () => {
+    const { capture } = setupDownloads();
+    const caps = [];
+    let running = 0;
+    let peak = 0;
+    for (const id of ["A", "B", "C", "D"]) {
+      transport.receive({
+        address: "memory:alice",
+        externalId: id,
+        media: VOICE,
+        download: async (options) => {
+          caps.push(options);
+          running++;
+          peak = Math.max(peak, running);
+          await new Promise((r) => setTimeout(r, 10));
+          running--;
+          return Buffer.from("ok");
+        },
+      });
+    }
+    await capture.settled();
+    assert.deepEqual(caps, Array(4).fill({ maxBytes: 10 }));
+    assert.equal(peak, 2);
+  });
+
   test("a failed download is logged, the message keeps no file and is still announced", async () => {
     const { stored, capture, messages } = setupDownloads();
     transport.receive({

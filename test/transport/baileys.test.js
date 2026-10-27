@@ -3,7 +3,7 @@
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 
-const { createBaileysTransport } = require("../../lib/transport/baileys");
+const { createBaileysTransport, readCapped } = require("../../lib/transport/baileys");
 const { runTransportContract } = require("./contract-suite");
 
 const PHONE = "5490000000000";
@@ -358,6 +358,31 @@ describe("BaileysTransport — provider specifics", () => {
       assert.deepEqual(asked, ["audio", "video"]);
       fake.manager.getSock().createCallLink = async () => undefined;
       await assert.rejects(transport.createCallLink("voice"), /link/);
+    });
+
+    test("download() passes the size cap on, and readCapped stops a stream past it", async () => {
+      const { Readable } = require("node:stream");
+      const fake = createFakeManager();
+      const caps = [];
+      const transport = createBaileysTransport(fake.manager, {
+        downloadMedia: async (_waMessage, options) => (caps.push(options), Buffer.from("x")),
+      });
+      const received = [];
+      transport.onMessage((msg) => received.push(msg));
+      fake.upsert([{ key: { id: "V", remoteJid: `${PHONE}@s.whatsapp.net` }, message: { audioMessage: {} } }]);
+      await received[0].download({ maxBytes: 10 });
+      assert.deepEqual(caps, [{ maxBytes: 10 }]);
+
+      let pulled = 0;
+      const endless = new Readable({
+        read() {
+          pulled++;
+          this.push(Buffer.alloc(4));
+        },
+      });
+      await assert.rejects(readCapped(endless, 10), /10 bytes/);
+      assert.ok(pulled < 10, "stops reading once over the cap");
+      assert.equal((await readCapped(Readable.from([Buffer.from("ab"), Buffer.from("c")]), 10)).toString(), "abc");
     });
 
     test("wrapped content (caption document, view once, disappearing chat) is unwrapped", () => {

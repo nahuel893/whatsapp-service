@@ -331,6 +331,36 @@ describe("download_media", () => {
     assert.deepEqual({ ...out, path: undefined }, { path: undefined, type: "voice", mimetype: "audio/ogg; codecs=opus", size: 4 });
   });
 
+  test("without a configured directory it writes to a private one of its own", async (t) => {
+    const { app, key, conv, message } = await setupVoice(t);
+    const server = createMcpServer({ baseUrl: app.base, apiKey: key });
+    const res = await server.handle({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "download_media", arguments: { conversation_id: conv.id, seq: message.seq } },
+    });
+    const out = JSON.parse(text(res.result));
+    const dir = path.dirname(out.path);
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    assert.ok(dir.startsWith(fs.realpathSync(os.tmpdir())));
+    assert.notEqual(path.basename(dir), "whatsapp-mcp-media", "not a fixed, guessable name");
+    assert.equal(fs.statSync(dir).mode & 0o777, 0o700);
+  });
+
+  test("a symlink planted at the target name is replaced, not followed", async (t) => {
+    const { call, conv, dir, message } = await setupVoice(t);
+    const victim = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "wa-victim-")), "victim");
+    t.after(() => fs.rmSync(path.dirname(victim), { recursive: true, force: true }));
+    fs.writeFileSync(victim, "intacto");
+    fs.symlinkSync(victim, path.join(dir, `${conv.id}-${message.seq}.ogg`));
+
+    const res = await call("download_media", { conversation_id: conv.id, seq: message.seq });
+    assert.equal(res.isError, undefined, text(res));
+    assert.equal(fs.readFileSync(victim, "utf8"), "intacto");
+    assert.equal(fs.lstatSync(JSON.parse(text(res)).path).isSymbolicLink(), false);
+  });
+
   test("an attachment that was not downloaded is an actionable error", async (t) => {
     const { call, conv, message } = await setupVoice(t, { downloaded: false });
     const res = await call("download_media", { conversation_id: conv.id, seq: message.seq });

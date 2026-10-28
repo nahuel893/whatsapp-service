@@ -107,7 +107,7 @@ solo.
 | `INBOUND_GROUPS` | `false` | `true` también captura mensajes de **grupos**. Apagado, un mensaje de grupo se descarta antes de guardarse |
 | `CHAT_DB_PATH` | `$DATA_DIR/chat.db` | Archivo SQLite de conversaciones, mensajes, keys y suscripciones |
 | `CHAT_RETENTION_DAYS` | `90` | Días de historial de conversación |
-| `INBOUND_MEDIA_TYPES` | *(vacío)* | Tipos de adjunto entrante que se descargan (`voice,audio`…). Vacío = sólo metadatos |
+| `INBOUND_MEDIA_TYPES` | *(vacío)* | Tipos de adjunto entrante que se descargan (`voice,audio`…, o `all`). Vacío = sólo metadatos |
 | `INBOUND_MEDIA_MAX_MB` | `16` | Tamaño máximo de un adjunto entrante descargado |
 | `MEDIA_DIR` | `$DATA_DIR/media` | Dónde quedan los adjuntos descargados |
 | `CONVERSATION_MIN_DELAY_MS` / `MAX` | `1500` / `4000` | Pausa humana antes de cada respuesta |
@@ -393,7 +393,7 @@ la que trajo el soporte real de LID addressing, sin el cual los mensajes le
 quedaban al receptor como *"Esperando este mensaje"* de forma permanente. Vale
 el RC, pero conviene saberlo.
 
-Versión actual: **0.10.0**. Mientras la versión sea `0.x`, la API de
+Versión actual: **0.11.0**. Mientras la versión sea `0.x`, la API de
 conversaciones puede cambiar entre versiones menores; los endpoints de envío
 (`/send-*`, `/status`, `/queue/*`, `/groups`, `/health`) no, y su contrato está
 congelado en `test/golden/`.

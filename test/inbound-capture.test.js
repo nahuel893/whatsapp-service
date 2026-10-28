@@ -335,4 +335,13 @@ test("config: attachment download is off by default and lives in DATA_DIR/media"
   assert.deepEqual(read({ INBOUND_MEDIA_TYPES: " voice, audio ,," }).t, ["voice", "audio"]);
   assert.equal(read({ INBOUND_MEDIA_MAX_MB: "5" }).m, 5);
   assert.throws(() => read({ INBOUND_MEDIA_TYPES: "voice,mp3" }), /INBOUND_MEDIA_TYPES/);
+  assert.deepEqual(read({ INBOUND_MEDIA_TYPES: "all" }).t.sort(), [
+    "audio",
+    "document",
+    "gif",
+    "image",
+    "sticker",
+    "video",
+    "voice",
+  ]);
 });

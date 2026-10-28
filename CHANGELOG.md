@@ -5,6 +5,14 @@ Versiones según [SemVer](https://semver.org/lang/es/). Mientras la versión sea
 anteriores al chat bidireccional (`/send-*`, `/status`, `/queue/*`, `/groups`,
 `/health`) **no**: su contrato está congelado en `test/golden/`.
 
+## [0.11.0] — 2026-10-28
+
+### Agregado
+
+- `INBOUND_MEDIA_TYPES=all` descarga todo adjunto entrante (imagen, video,
+  gif, audio, nota de voz, documento, sticker), incluidos tipos que se sumen
+  después.
+
 ## [0.10.0] — 2026-10-27
 
 ### Agregado

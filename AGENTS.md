@@ -526,6 +526,10 @@ marcador. Webhook para la latencia, cursor para la garantía.
 - **Eventos:** `message.created` (nuevo) y `message.updated` (un
   `undecryptable` que se completó: **mismo `message.id` y `seq`**, ahora con
   texto). Deduplicar por `(message.id, status)`, no sólo por `message.id`.
+- **Lo recibido durante una caída** (servicio parado o WhatsApp desconectado)
+  entra al reconectar, desde v0.11.2: `message.created` por cada uno, con
+  `at` = la hora original de WhatsApp. Puede ser una ráfaga; si el agente no
+  debe contestar pedidos viejos, que filtre por `at`.
 - **Sin eco:** las respuestas del agente no vuelven por el webhook, y los
   mensajes `fromMe` de WhatsApp se descartan. Eso incluye lo que una persona
   escriba **a mano desde el celular** del número: no aparece ni en el webhook

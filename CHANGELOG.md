@@ -5,6 +5,17 @@ Versiones según [SemVer](https://semver.org/lang/es/). Mientras la versión sea
 anteriores al chat bidireccional (`/send-*`, `/status`, `/queue/*`, `/groups`,
 `/health`) **no**: su contrato está congelado en `test/golden/`.
 
+## [0.11.2] — 2026-12-01
+
+### Corregido
+
+- **Se perdían los mensajes recibidos durante una caída.** Baileys emite los
+  mensajes con atributo `offline` como `messages.upsert` de tipo `append`, y
+  el adaptador sólo aceptaba `notify`: todo lo que llegaba mientras el
+  servicio estaba parado o desconectado se confirmaba y se descartaba. Ahora
+  entran al reconectar, con `at` = la hora original. Puede llegar como
+  ráfaga: un agente que no deba contestar pedidos viejos filtra por `at`.
+
 ## [0.11.1] — 2026-12-01
 
 ### Corregido

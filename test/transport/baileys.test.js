@@ -448,15 +448,30 @@ describe("BaileysTransport — provider specifics", () => {
       assert.equal(received[0].at, "2026-01-01T00:00:00.000Z");
     });
 
-    test("own messages, status broadcasts, history and non-message events are ignored", () => {
+    test("own messages, status broadcasts and non-message events are ignored", () => {
       const { fake, received } = setup();
       fake.upsert([
         { key: { id: "A", fromMe: true, remoteJid: `${PHONE}@s.whatsapp.net` }, message: { conversation: "eco" } },
         { key: { id: "B", remoteJid: "status@broadcast" }, message: { conversation: "estado" } },
         { key: { id: "C", remoteJid: `${PHONE}@s.whatsapp.net` } },
       ]);
-      fake.upsert([{ key: { id: "D", remoteJid: `${PHONE}@s.whatsapp.net` }, message: { conversation: "viejo" } }], "append");
+      fake.upsert([{ key: { id: "D", fromMe: true, remoteJid: `${PHONE}@s.whatsapp.net` }, message: { conversation: "eco" } }], "append");
       fake.emit({ connection: "open" });
+      assert.equal(received.length, 0);
+    });
+
+    test("messages that arrived while offline (upsert type append) are delivered", () => {
+      // Baileys emits stanzas carrying the offline attribute as "append".
+      const { fake, received } = setup();
+      fake.upsert([{ key: { id: "D", remoteJid: `${PHONE}@s.whatsapp.net` }, message: { conversation: "mientras estabas caído" } }], "append");
+      assert.equal(received.length, 1);
+      assert.equal(received[0].externalId, "D");
+      assert.equal(received[0].text, "mientras estabas caído");
+    });
+
+    test("upsert types other than notify and append are ignored", () => {
+      const { fake, received } = setup();
+      fake.upsert([{ key: { id: "E", remoteJid: `${PHONE}@s.whatsapp.net` }, message: { conversation: "x" } }], "replace");
       assert.equal(received.length, 0);
     });
 

@@ -5,6 +5,19 @@ Versiones según [SemVer](https://semver.org/lang/es/). Mientras la versión sea
 anteriores al chat bidireccional (`/send-*`, `/status`, `/queue/*`, `/groups`,
 `/health`) **no**: su contrato está congelado en `test/golden/`.
 
+## [0.11.1] — 2026-12-01
+
+### Corregido
+
+- **Los mensajes entrantes dejaban de llegar tras un corte largo.** Baileys
+  7.0.0-rc13 no confirma los `<status>` (estados de contactos) y pide una sola
+  tanda de 100 pendientes al conectar. Con más de 100 pendientes, el servidor
+  retenía todo lo demás (mensajes en vivo incluidos) y cerraba la conexión
+  cada ~50 min por el ack faltante. `lib/offline-drain.js` confirma cada
+  `<status>` y sigue pidiendo tandas hasta `<ib><offline>`. Upstream:
+  WhiskeySockets/Baileys#2954, PRs #2866 y #2926; se quita cuando una versión
+  publicada los incluya.
+
 ## [0.11.0] — 2026-10-28
 
 ### Agregado

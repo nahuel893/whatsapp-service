@@ -841,6 +841,16 @@ Con esto volvés al estado pre-upgrade en ~1 minuto. El problema "Esperando este
    de `docs/plan-standalone-api-mcp.md`. Requiere `@modelcontextprotocol/sdk`,
    o sea `npm install`, o sea levantar el congelamiento por Shai-Hulud.
 
+8. **Parche propio sobre Baileys rc13: `lib/offline-drain.js`** (v0.11.1).
+   rc13 no confirma los `<status>` y pide una sola tanda de 100 pendientes;
+   tras un corte largo el servidor retenía todos los mensajes entrantes
+   (conectado, pero sin recibir nada) y cortaba cada ~50 min con un
+   `stream errored out` cuyo `reasonNode` es `<ack class="status">`. El módulo
+   confirma los `<status>` y sigue pidiendo tandas hasta `<ib><offline>`.
+   **Al actualizar Baileys**, verificar si ya trae un handler `CB:status` y
+   pide más de un `offline_batch` (Baileys#2954, PRs #2866/#2926); si es así,
+   sacar el módulo.
+
 ---
 
 ## Antes de crear el remote

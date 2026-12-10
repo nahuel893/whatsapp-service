@@ -530,6 +530,10 @@ marcador. Webhook para la latencia, cursor para la garantía.
   entra al reconectar, desde v0.11.2: `message.created` por cada uno, con
   `at` = la hora original de WhatsApp. Puede ser una ráfaga; si el agente no
   debe contestar pedidos viejos, que filtre por `at`.
+- **Sin señales vacías** (desde v0.11.3): reacciones, ediciones, borrados y
+  el encabezado de un álbum no llegan. Cada foto de un álbum llega como un
+  mensaje propio, sin campo que las agrupe: agrupar por tiempo. Una
+  ubicación o un contacto sí llegan, con `text` y `media` en `null`.
 - **Sin eco:** las respuestas del agente no vuelven por el webhook, y los
   mensajes `fromMe` de WhatsApp se descartan. Eso incluye lo que una persona
   escriba **a mano desde el celular** del número: no aparece ni en el webhook

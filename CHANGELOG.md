@@ -5,6 +5,17 @@ Versiones según [SemVer](https://semver.org/lang/es/). Mientras la versión sea
 anteriores al chat bidireccional (`/send-*`, `/status`, `/queue/*`, `/groups`,
 `/health`) **no**: su contrato está congelado en `test/golden/`.
 
+## [0.11.3] — 2026-12-10
+
+### Corregido
+
+- **Llegaban mensajes vacíos.** Una reacción, una edición o un borrado, el
+  encabezado de un álbum de fotos o el intercambio de claves de un grupo se
+  guardaban y salían por el webhook como un mensaje con `text` y `media` en
+  `null`. Ahora se descartan en el adaptador. Las fotos de un álbum siguen
+  llegando, una por mensaje; una ubicación o un contacto también, aunque el
+  servicio todavía no lea su contenido.
+
 ## [0.11.2] — 2026-12-01
 
 ### Corregido

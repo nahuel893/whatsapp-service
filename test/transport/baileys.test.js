@@ -469,6 +469,36 @@ describe("BaileysTransport — provider specifics", () => {
       assert.equal(received[0].text, "mientras estabas caído");
     });
 
+    test("signalling messages with nothing to read (reactions, edits, album headers) are ignored", () => {
+      const { fake, received } = setup();
+      const jid = `${PHONE}@s.whatsapp.net`;
+      fake.upsert([
+        { key: { id: "R", remoteJid: jid }, message: { reactionMessage: { text: "👍" }, messageContextInfo: {} } },
+        { key: { id: "P", remoteJid: jid }, message: { protocolMessage: { type: 14, editedMessage: { conversation: "editado" } } } },
+        { key: { id: "L", remoteJid: jid }, message: { albumMessage: { expectedImageCount: 3 }, messageContextInfo: {} } },
+        { key: { id: "S", remoteJid: "123@g.us", participant: jid }, message: { senderKeyDistributionMessage: {} } },
+        { key: { id: "U", remoteJid: jid }, message: { pollUpdateMessage: {} } },
+        { key: { id: "K", remoteJid: jid }, message: { keepInChatMessage: {} } },
+        { key: { id: "N", remoteJid: jid }, message: { pinInChatMessage: {} } },
+        { key: { id: "E", remoteJid: jid }, message: { encReactionMessage: {} } },
+      ]);
+      assert.equal(received.length, 0);
+    });
+
+    test("an album's images, and messages of a kind the port cannot read yet, are still delivered", () => {
+      // Each album image is its own message; a location or a contact card
+      // has no text or attachment the port reads, but the contact did write.
+      const { fake, received } = setup();
+      const jid = `${PHONE}@s.whatsapp.net`;
+      fake.upsert([
+        { key: { id: "I", remoteJid: jid }, message: { imageMessage: { mimetype: "image/jpeg" }, messageContextInfo: {} } },
+        { key: { id: "G", remoteJid: "123@g.us", participant: jid }, message: { conversation: "hola", senderKeyDistributionMessage: {} } },
+        { key: { id: "O", remoteJid: jid }, message: { locationMessage: { degreesLatitude: -24.8 } } },
+        { key: { id: "C", remoteJid: jid }, message: { contactMessage: { displayName: "Ana" } } },
+      ]);
+      assert.deepEqual(received.map((m) => m.externalId), ["I", "G", "O", "C"]);
+    });
+
     test("upsert types other than notify and append are ignored", () => {
       const { fake, received } = setup();
       fake.upsert([{ key: { id: "E", remoteJid: `${PHONE}@s.whatsapp.net` }, message: { conversation: "x" } }], "replace");
